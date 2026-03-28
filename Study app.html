@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Flow: Voice Core Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@500&display=swap');
+        
+        :root {
+            --bg-dark: #0a0c10;
+            --card-bg: #161b22;
+            --accent: #58a6ff;
+            --success: #238636;
+            --danger: #da3633;
+            --text-main: #c9d1d9;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .dashboard-container {
+            background: var(--card-bg);
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 450px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* Voice Core Visualization */
+        .voice-core-container {
+            height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .core-circle {
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle, var(--accent) 0%, #0969da 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(88, 166, 255, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .core-ring {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border: 2px solid var(--accent);
+            border-radius: 50%;
+            opacity: 0;
+        }
+
+        /* Vibration Animation when AI speaks */
+        .is-speaking .core-circle {
+            animation: vibrate 0.15s linear infinite;
+            box-shadow: 0 0 40px rgba(88, 166, 255, 0.6);
+            transform: scale(1.1);
+        }
+
+        .is-speaking .core-ring {
+            animation: ripple 1.5s ease-out infinite;
+        }
+
+        /* Continuous subtle pulse when listening */
+        .is-listening .core-circle {
+            box-shadow: 0 0 20px rgba(88, 166, 255, 0.4);
+            animation: pulse-border 2s infinite;
+        }
+
+        @keyframes pulse-border {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+
+        @keyframes vibrate {
+            0% { transform: scale(1.1) translate(0); }
+            25% { transform: scale(1.1) translate(2px, -2px); }
+            50% { transform: scale(1.1) translate(-2px, 2px); }
+            75% { transform: scale(1.1) translate(2px, 2px); }
+            100% { transform: scale(1.1) translate(0); }
+        }
+
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(2.5); opacity: 0; }
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        .btn-primary {
+            background-color: var(--success);
+            color: white;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover { filter: brightness(1.1); }
+
+        .listening-indicator {
+            position: absolute;
+            bottom: 20px;
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: var(--accent);
+            text-transform: uppercase;
+            font-weight: bold;
+            display: none;
+        }
+
+        .is-listening .listening-indicator {
+            display: block;
+            animation: pulse-text 1.5s infinite;
+        }
+
+        @keyframes pulse-text {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container" id="mainApp">
+        <!-- Header -->
+        <div class="p-4 flex justify-between items-center bg-[#0d1117] border-b border-[#30363d]">
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></div>
+                <span class="text-[10px] font-semibold tracking-widest uppercase opacity-70">Voice Core v3.1</span>
+            </div>
+            <div class="text-right text-xs mono text-blue-400">
+                LVL <span id="lvlDisplay">01</span>
+            </div>
+        </div>
+
+        <!-- Voice Core Area -->
+        <div class="voice-core-container" id="coreContainer">
+            <div class="core-ring"></div>
+            <div class="core-ring" style="animation-delay: 0.5s"></div>
+            <div class="core-circle" id="coreCircle"></div>
+            <div class="listening-indicator">Core Active & Listening</div>
+            
+            <div class="absolute top-4 right-4 text-[10px] mono opacity-40">
+                XP: <span id="xpDisplay">0000</span>
+            </div>
+        </div>
+
+        <!-- Timer Section -->
+        <div class="px-8 pb-4 flex flex-col items-center">
+            <span id="timerText" class="text-5xl font-bold mono">00:00</span>
+            <span id="timerLabel" class="text-[10px] uppercase tracking-widest opacity-50 mt-1">Awaiting Commands</span>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-2 border-t border-[#30363d]">
+            <div class="p-4 border-r border-[#30363d] text-center">
+                <div class="text-[10px] uppercase opacity-50 mb-1">Stamina</div>
+                <div class="h-1.5 w-full bg-gray-800 rounded-full overflow-hidden mt-2">
+                    <div id="hpBar" class="h-full bg-red-500 transition-all duration-500" style="width: 100%"></div>
+                </div>
+            </div>
+            <div class="p-4 text-center">
+                <div class="text-[10px] uppercase opacity-50 mb-1">Status</div>
+                <div id="statusText" class="text-xs font-bold text-blue-400 uppercase">Idle</div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="p-6 bg-[#0d1117]/50">
+            <div id="setupState" class="space-y-4">
+                <p class="text-[10px] text-center opacity-60 italic">Commands are always active during session</p>
+                <button onclick="startSession()" class="btn-primary w-full py-4 rounded-lg text-sm uppercase tracking-widest">
+                    Start Timer & Voice
+                </button>
+            </div>
+
+            <div id="activeState" class="hidden space-y-3">
+                <button onclick="checkIn()" class="btn-primary w-full py-4 rounded-lg text-sm uppercase tracking-widest">
+                    Manual Page Finish
+                </button>
+                <div class="text-center text-[10px] opacity-40 italic">"I am awake" | "End the session"</div>
+            </div>
+        </div>
+
+        <!-- Logs -->
+        <div id="logArea" class="h-20 bg-[#0a0c10] p-4 text-[10px] mono text-gray-600 overflow-y-auto border-t border-[#30363d]">
+            > VOICE RECOGNITION READY.<br>
+            > COMMANDS: AWAKE, STOP, END SESSION.
+        </div>
+    </div>
+
+    <script>
+        let xp = 0, hp = 100, level = 1, timeLeft = 0, totalDuration = 600;
+        let timerInterval = null, isRunning = false;
+        let checkInterval = null;
+
+        // Speech Recognition Setup
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+        
+        if (recognition) {
+            recognition.continuous = true;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            // Auto-restart logic to ensure he never stops listening
+            recognition.onend = () => {
+                if (isRunning) {
+                    recognition.start();
+                }
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase();
+                writeLog(`HEARD: "${transcript}"`);
+
+                // Global Commands - Active even if not a focus check
+                if (transcript.includes("awake") || transcript.includes("continue") || transcript.includes("yes")) {
+                    handleVoiceAwake();
+                } else if (transcript.includes("end session") || transcript.includes("end the session") || transcript.includes("stop session") || transcript.includes("stop")) {
+                    aiSpeak("As you wish. Terminating session and saving progress.");
+                    endSession();
+                }
+            };
+
+            recognition.onerror = (event) => {
+                if (event.error !== 'no-speech') {
+                    writeLog(`MIC ERROR: ${event.error}`);
+                }
+            };
+        }
+
+        function writeLog(msg) {
+            const logArea = document.getElementById('logArea');
+            logArea.innerHTML = `> ${msg}<br>` + logArea.innerHTML;
+        }
+
+        function aiSpeak(text, callback) {
+            const container = document.getElementById('coreContainer');
+            container.classList.add('is-speaking');
+            
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = 1.0;
+            utter.pitch = 0.8;
+            
+            utter.onend = () => {
+                container.classList.remove('is-speaking');
+                if (callback) callback();
+            };
+            
+            window.speechSynthesis.speak(utter);
+        }
+
+        function startSession() {
+            if (!recognition) {
+                alert("Voice recognition not supported in this browser. Try Chrome.");
+                return;
+            }
+
+            isRunning = true;
+            timeLeft = totalDuration;
+            hp = 100;
+
+            document.getElementById('setupState').classList.add('hidden');
+            document.getElementById('activeState').classList.remove('hidden');
+            document.getElementById('statusText').innerText = "Active";
+            document.getElementById('coreContainer').classList.add('is-listening');
+            
+            aiSpeak("Voice Core initialized. I am listening for your commands.", () => {
+                try { recognition.start(); } catch(e) {}
+            });
+
+            writeLog("VOICE SESSION INITIATED.");
+            timerInterval = setInterval(tick, 1000);
+            scheduleCheck();
+        }
+
+        function tick() {
+            if (!isRunning) return;
+            timeLeft--;
+            
+            if (timeLeft <= -30) {
+                hp = 0;
+                writeLog("STAMINA DEPLETED: NO RESPONSE.");
+                endSession();
+            }
+            updateUI();
+        }
+
+        function scheduleCheck() {
+            // Random check between 2-4 minutes
+            const delay = (Math.random() * 120000) + 120000;
+            checkInterval = setTimeout(() => {
+                if (isRunning) triggerVoiceCheck();
+            }, delay);
+        }
+
+        function triggerVoiceCheck() {
+            aiSpeak("Focus check. Are you still awake?");
+            writeLog("WAITING FOR VOICE VERIFICATION...");
+        }
+
+        function handleVoiceAwake() {
+            // If they say they are awake, we reward them and reset the stamina loss risk
+            xp += 50;
+            hp = Math.min(100, hp + 10);
+            writeLog("VOICE VERIFIED. STAMINA RECOVERED.");
+            updateUI();
+            
+            // If this was during a focus check, we reset the timer for the next check
+            clearTimeout(checkInterval);
+            scheduleCheck();
+        }
+
+        function updateUI() {
+            const absTime = Math.abs(timeLeft);
+            const m = Math.floor(absTime / 60).toString().padStart(2, '0');
+            const s = (absTime % 60).toString().padStart(2, '0');
+            document.getElementById('timerText').innerText = `${timeLeft < 0 ? '-' : ''}${m}:${s}`;
+            
+            if (timeLeft < 0) document.getElementById('timerText').classList.add('text-red-500');
+            else document.getElementById('timerText').classList.remove('text-red-500');
+
+            document.getElementById('hpBar').style.width = hp + "%";
+            document.getElementById('xpDisplay').innerText = xp.toString().padStart(4, '0');
+            document.getElementById('lvlDisplay').innerText = level.toString().padStart(2, '0');
+            
+            if (hp <= 0) {
+                aiSpeak("Stamina critical. Ending session.");
+                endSession();
+            }
+        }
+
+        function checkIn() {
+            const gain = 200;
+            xp += gain;
+            timeLeft = totalDuration;
+            writeLog(`PAGE SAVED. +${gain} XP.`);
+            if (xp >= level * 1000) { 
+                level++; 
+                aiSpeak("Milestone reached. Level " + level + " attained."); 
+            }
+            updateUI();
+        }
+
+        function endSession() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            clearTimeout(checkInterval);
+            if (recognition) recognition.stop();
+            
+            document.getElementById('coreContainer').classList.remove('is-listening');
+            document.getElementById('setupState').classList.remove('hidden');
+            document.getElementById('activeState').classList.add('hidden');
+            document.getElementById('statusText').innerText = "Idle";
+            writeLog("SYSTEM LOGOFF.");
+        }
+    </script>
+</body>
+</html>
